@@ -196,7 +196,7 @@ def eval_model(net, test_iter, loss_fn):
 
 # 使用最优超参数进行训练
 def train_best_model():
-    batch_size = 256
+    batch_size = 128
     epochs = 20
     lr = 0.08
     weight_decay = 5e-4
