@@ -200,8 +200,8 @@ def eval_model(net, test_iter, loss_fn):
 def train_best_model():
     batch_size = 128
     epochs = 20
-    lr = 0.08
-    weight_decay = 3e-4
+    lr = 0.10
+    weight_decay = 5e-4
 
     trainloader, testloader = get_dataloaders(batch_size)
     model = CNN().to(device)
