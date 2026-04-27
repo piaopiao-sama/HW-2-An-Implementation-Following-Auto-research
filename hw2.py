@@ -77,21 +77,21 @@ class CNN(nn.Module):
     def __init__(self):
         super(CNN, self).__init__()
         self.features = nn.Sequential(
-            nn.Conv2d(3, 96, kernel_size=3, padding=1, bias=False),
-            nn.BatchNorm2d(96),
+            nn.Conv2d(3, 80, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(80),
             nn.ReLU(inplace=True),
-            nn.Conv2d(96, 96, kernel_size=3, padding=1, bias=False),
-            nn.BatchNorm2d(96),
-            nn.ReLU(inplace=True),
-            nn.MaxPool2d(kernel_size=2, stride=2),
-            nn.Conv2d(96, 192, kernel_size=3, padding=1, bias=False),
-            nn.BatchNorm2d(192),
-            nn.ReLU(inplace=True),
-            nn.Conv2d(192, 192, kernel_size=3, padding=1, bias=False),
-            nn.BatchNorm2d(192),
+            nn.Conv2d(80, 80, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(80),
             nn.ReLU(inplace=True),
             nn.MaxPool2d(kernel_size=2, stride=2),
-            nn.Conv2d(192, 320, kernel_size=3, padding=1, bias=False),
+            nn.Conv2d(80, 160, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(160),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(160, 160, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(160),
+            nn.ReLU(inplace=True),
+            nn.MaxPool2d(kernel_size=2, stride=2),
+            nn.Conv2d(160, 320, kernel_size=3, padding=1, bias=False),
             nn.BatchNorm2d(320),
             nn.ReLU(inplace=True),
             nn.Conv2d(320, 320, kernel_size=3, padding=1, bias=False),
@@ -205,7 +205,7 @@ def train_best_model():
 
     trainloader, testloader = get_dataloaders(batch_size)
     model = CNN().to(device)
-    loss_fn = nn.CrossEntropyLoss(label_smoothing=0.1)
+    loss_fn = nn.CrossEntropyLoss(label_smoothing=0.05)
     optimizer = torch.optim.SGD(model.parameters(), lr=lr, momentum=0.9, nesterov=True, weight_decay=weight_decay)
     scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
 
