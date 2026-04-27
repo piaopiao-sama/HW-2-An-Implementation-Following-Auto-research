@@ -200,7 +200,7 @@ def eval_model(net, test_iter, loss_fn):
 def train_best_model():
     batch_size = 128
     epochs = 20
-    lr = 0.12
+    lr = 0.10
     weight_decay = 5e-4
 
     trainloader, testloader = get_dataloaders(batch_size)
