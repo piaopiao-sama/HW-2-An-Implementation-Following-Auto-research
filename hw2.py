@@ -37,14 +37,18 @@ sys.stderr = Tee(sys.stderr, log_file)
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 print(device)
 
+SVHN_MEAN = (0.4377, 0.4438, 0.4728)
+SVHN_STD = (0.1980, 0.2010, 0.1970)
+
 train_trans = transforms.Compose(
         [
-            # transforms.RandomHorizontalFlip(),
+            transforms.RandomCrop(32, padding=4, padding_mode="reflect"),
+            transforms.ColorJitter(brightness=0.15, contrast=0.15, saturation=0.15, hue=0.03),
             transforms.ToTensor(),
-            transforms.Normalize((0.5,), (0.5,)),
+            transforms.Normalize(SVHN_MEAN, SVHN_STD),
         ]
     )
-test_trans = transforms.Compose([transforms.ToTensor(), transforms.Normalize((0.5,), (0.5,))])
+test_trans = transforms.Compose([transforms.ToTensor(), transforms.Normalize(SVHN_MEAN, SVHN_STD)])
 trainset = torchvision.datasets.SVHN(root='./data', split="train", download=True, transform=train_trans)
 testset = torchvision.datasets.SVHN(root='./data', split="test", download=True, transform=train_trans)
 
@@ -52,12 +56,13 @@ testset = torchvision.datasets.SVHN(root='./data', split="test", download=True, 
 def get_dataloaders(batch_size):
     train_trans = transforms.Compose(
         [
-            # transforms.RandomHorizontalFlip(),
+            transforms.RandomCrop(32, padding=4, padding_mode="reflect"),
+            transforms.ColorJitter(brightness=0.15, contrast=0.15, saturation=0.15, hue=0.03),
             transforms.ToTensor(),
-            transforms.Normalize((0.5,), (0.5,)),
+            transforms.Normalize(SVHN_MEAN, SVHN_STD),
         ]
     )
-    test_trans = transforms.Compose([transforms.ToTensor(), transforms.Normalize((0.5,), (0.5,))])
+    test_trans = transforms.Compose([transforms.ToTensor(), transforms.Normalize(SVHN_MEAN, SVHN_STD)])
     trainset = torchvision.datasets.SVHN(root='./data', split="train", download=True, transform=train_trans)
     testset = torchvision.datasets.SVHN(root='./data', split="test", download=True, transform=test_trans)
     num_workers = 2
@@ -70,19 +75,34 @@ class CNN(nn.Module):
     def __init__(self):
         super(CNN, self).__init__()
         self.features = nn.Sequential(
-            nn.Conv2d(3, 32, kernel_size=3, padding=1),
+            nn.Conv2d(3, 64, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(64),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(64, 64, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(64),
             nn.ReLU(inplace=True),
             nn.MaxPool2d(kernel_size=2, stride=2),
-            nn.Conv2d(32, 64, kernel_size=3, padding=1),
+            nn.Conv2d(64, 128, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(128),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(128, 128, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(128),
             nn.ReLU(inplace=True),
             nn.MaxPool2d(kernel_size=2, stride=2),
+            nn.Conv2d(128, 256, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(256),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(256, 256, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(256),
+            nn.ReLU(inplace=True),
+            nn.AdaptiveAvgPool2d(1),
         )
         self.classifier = nn.Sequential(
             nn.Flatten(),
-            nn.Linear(64 * 8 * 8, 128),
+            nn.Linear(256, 256),
             nn.ReLU(inplace=True),
-            nn.Dropout(p=0.5),
-            nn.Linear(128, 10),
+            nn.Dropout(p=0.3),
+            nn.Linear(256, 10),
         )
 
     def forward(self, x):
@@ -174,70 +194,34 @@ def eval_model(net, test_iter, loss_fn):
 # print("Best value:", study.best_value)
 # print("Best parameters:", study.best_params)
 
-# Optuna 超参数优化
-def objective(trial):
-
-    batch_size = trial.suggest_categorical('batch_size', [64, 128, 256])
-    epochs = trial.suggest_int('epochs', 8, 12)
-    lr = trial.suggest_float('lr', 1e-3, 5e-2, log=True)
-    momentum = trial.suggest_float('momentum', 0.80, 0.98)
-
-    trainloader, testloader = get_dataloaders(batch_size)
-    model = CNN().to(device)
-
-    loss_fn = nn.CrossEntropyLoss()
-    optimizer = torch.optim.SGD(model.parameters(), lr=lr, momentum=momentum, nesterov=True)
-    best_test_acc = 0
-    for epoch in tqdm(range(epochs), leave=False):
-        train_epoch(model, trainloader, loss_fn, optimizer)
-        _, test_acc = eval_model(model, testloader, loss_fn)
-        best_test_acc = max(best_test_acc, test_acc)
-        trial.report(best_test_acc, epoch)
-        if trial.should_prune():
-            raise optuna.TrialPruned()
-
-    return best_test_acc
-
-# 运行Optuna
-study = optuna.create_study(
-    direction='maximize',
-    sampler=optuna.samplers.TPESampler(seed=42),
-    pruner=optuna.pruners.MedianPruner(n_warmup_steps=3),
-)
-study.optimize(objective, n_trials=10)
-
-# 保存结果到 CSV 文件
-results_df = pd.DataFrame([{**trial.params, "test_acc": trial.value} for trial in study.trials])
-results_csv_path = output_dir / "optuna_results.csv"
-results_df.to_csv(results_csv_path, index=False)
-print(f"Saved Optuna results to: {results_csv_path}")
-
-# 输出最佳参数和结果
-best_trial = study.best_trial
-print(f"Best parameters: {best_trial.params}")
-print(f"Best test accuracy: {best_trial.value}")
-
 # 使用最优超参数进行训练
 def train_best_model():
     batch_size = 256
-    epochs = 11
-    lr = 0.03946212980759095
-    momentum = 0.9610689230769768
+    epochs = 20
+    lr = 0.08
+    weight_decay = 5e-4
 
     trainloader, testloader = get_dataloaders(batch_size)
     model = CNN().to(device)
     loss_fn = nn.CrossEntropyLoss()
-    optimizer = torch.optim.SGD(model.parameters(), lr=lr, momentum=momentum, nesterov=True)
+    optimizer = torch.optim.SGD(model.parameters(), lr=lr, momentum=0.9, nesterov=True, weight_decay=weight_decay)
+    scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
 
     train_losses, test_losses, train_accs, test_accs = [], [], [], []
     for epoch in range(epochs):
         train_loss, train_acc = train_epoch(model, trainloader, loss_fn, optimizer)
         test_loss, test_acc = eval_model(model, testloader, loss_fn)
+        scheduler.step()
         train_losses.append(train_loss)
         test_losses.append(test_loss)
         train_accs.append(train_acc)
         test_accs.append(test_acc)
-        print(f"Epoch {epoch+1}: Train Loss {train_loss:.4f}, Train Acc {train_acc:.4f}, Test Loss {test_loss:.4f}, Test Acc {test_acc:.4f}")
+        print(
+            f"Epoch {epoch+1}: "
+            f"Train Loss {train_loss:.4f}, Train Acc {train_acc:.4f}, "
+            f"Test Loss {test_loss:.4f}, Test Acc {test_acc:.4f}, "
+            f"LR {scheduler.get_last_lr()[0]:.5f}"
+        )
     return train_losses, test_losses, train_accs, test_accs
 
 # 绘制学习曲线
