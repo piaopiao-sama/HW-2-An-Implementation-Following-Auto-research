@@ -201,11 +201,11 @@ def train_best_model():
     batch_size = 128
     epochs = 20
     lr = 0.08
-    weight_decay = 5e-4
+    weight_decay = 3e-4
 
     trainloader, testloader = get_dataloaders(batch_size)
     model = CNN().to(device)
-    loss_fn = nn.CrossEntropyLoss(label_smoothing=0.05)
+    loss_fn = nn.CrossEntropyLoss(label_smoothing=0.1)
     optimizer = torch.optim.SGD(model.parameters(), lr=lr, momentum=0.9, nesterov=True, weight_decay=weight_decay)
     scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
 
