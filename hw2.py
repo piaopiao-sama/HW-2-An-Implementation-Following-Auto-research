@@ -103,7 +103,7 @@ class CNN(nn.Module):
             nn.Flatten(),
             nn.Linear(320, 256),
             nn.ReLU(inplace=True),
-            nn.Dropout(p=0.3),
+            nn.Dropout(p=0.2),
             nn.Linear(256, 10),
         )
 
