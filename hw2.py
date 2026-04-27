@@ -46,6 +46,7 @@ train_trans = transforms.Compose(
             transforms.ColorJitter(brightness=0.15, contrast=0.15, saturation=0.15, hue=0.03),
             transforms.ToTensor(),
             transforms.Normalize(SVHN_MEAN, SVHN_STD),
+            transforms.RandomErasing(p=0.25, scale=(0.02, 0.12), ratio=(0.3, 3.3), value="random"),
         ]
     )
 test_trans = transforms.Compose([transforms.ToTensor(), transforms.Normalize(SVHN_MEAN, SVHN_STD)])
@@ -60,6 +61,7 @@ def get_dataloaders(batch_size):
             transforms.ColorJitter(brightness=0.15, contrast=0.15, saturation=0.15, hue=0.03),
             transforms.ToTensor(),
             transforms.Normalize(SVHN_MEAN, SVHN_STD),
+            transforms.RandomErasing(p=0.25, scale=(0.02, 0.12), ratio=(0.3, 3.3), value="random"),
         ]
     )
     test_trans = transforms.Compose([transforms.ToTensor(), transforms.Normalize(SVHN_MEAN, SVHN_STD)])
