@@ -4,3 +4,4 @@ optuna_results.csv
 learning_curves.png
 results.tsv
 __pycache__/
+.vscode/
